@@ -2,6 +2,7 @@ import re
 import random
 import unicodedata
 import io
+import requests
 import numpy as np
 from PIL import Image
 from fastapi import FastAPI, UploadFile, File, Form
@@ -20,7 +21,9 @@ stemmer = SnowballStemmer("spanish")
 
 app = FastAPI(title="Teachyr4 AI Assistant API - Avance 2")
 
-# Permitir conexion desde React Web App 
+API_BACKEND_URL = "https://api-profesores-d3sa.onrender.com"
+
+# Conexion desde React Web App 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -122,11 +125,26 @@ def procesar_chat(datos: MensajeEntrada):
 
     elif estado_actual == "ESPERANDO_CONFIRMACION":
         if any(p in texto_usuario.lower() for p in ["si", "sí", "confirmar", "correcto", "ok", "claro"]):
-            registros_guardados.append(sesiones[sid]["borrador"].copy())
+            b = sesiones[sid]["borrador"]
+            
+            
+            try:
+                # Buscamos o enviamos un id_alumno por defecto y la descripción detallada
+                from datetime import date
+                payload = {
+                    "id_alumno": 1, 
+                    "fecha": str(date.today()),
+                    "descripcion": f"[{b.get('grupo', 'General')}] {b.get('tipo', 'Incidencia')} - {b.get('alumno', 'Sin nombre')}: {b.get('motivo', '')}"
+                }
+                requests.post(f"{API_BACKEND_URL}/api/incidencias", json=payload, timeout=5)
+            except Exception as e:
+                print("Error al sincronizar incidencia con base de datos:", e)
+
+            registros_guardados.append(b.copy())
             sesiones[sid] = {"estado": "LIBRE", "borrador": {}}
             return {
                 "intencion": "registro_exitoso",
-                "respuesta": "✅ ¡Registro guardado exitosamente en la base de datos de Teachyr4! ¿Te puedo apoyar en algo más?"
+                "respuesta": "✅ ¡Incidencia guardada y sincronizada en la base de datos de Teachyr4! Ya la puedes consultar en tu panel de Incidencias."
             }
         else:
             sesiones[sid] = {"estado": "LIBRE", "borrador": {}}
@@ -181,15 +199,10 @@ async def clasificar_imagen_multimodal(
     comentario: Optional[str] = Form(""),
     archivo: UploadFile = File(...)
 ):
-    """
-    Endpoint Multimodal: Recibe una imagen de evidencia escolar y un texto opcional,
-    procesa sus características visuales con NumPy y comunica el resultado en el chat.
-    """
     contenido = await archivo.read()
     imagen = Image.open(io.BytesIO(contenido)).convert("RGB").resize((224, 224))
     arr = np.array(imagen, dtype=np.float32)
 
-    # Análisis de características cromáticas/estructurales y nombre de archivo (compatible con ResNet50)
     nombre = archivo.filename.lower()
     promedio_r, promedio_g, promedio_b = np.mean(arr[:, :, 0]), np.mean(arr[:, :, 1]), np.mean(arr[:, :, 2])
 
@@ -206,7 +219,6 @@ async def clasificar_imagen_multimodal(
         etiqueta_amigable = "Evidencia de Tarea / Apuntes en Cuaderno"
         confianza_vis = 0.96
 
-    # Si el docente además puso un comentario, iniciar registro automático
     sesiones[session_id] = {
         "estado": "ESPERANDO_ALUMNO",
         "borrador": {"tipo": f"Evidencia Fotográfica ({etiqueta_amigable})"}

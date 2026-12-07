@@ -86,7 +86,6 @@ def buscar_alumnos_profesor(nombre_buscado: str, id_profesor: Optional[Union[int
                 nombre_real = al.get("nombre_completo", "")
                 nombre_norm = limpiar_basico(nombre_real)
 
-                # Coincide si todas las palabras buscadas aparecen en el nombre real
                 if terminos and all(t in nombre_norm for t in terminos):
                     coincidencias.append({
                         "id_alumno": al.get("id_alumno"),
@@ -100,18 +99,47 @@ def buscar_alumnos_profesor(nombre_buscado: str, id_profesor: Optional[Union[int
     except Exception as e:
         return [], f"Error consultando api-profesores: {str(e)}"
 
-# 3. Clasificador de intenciones en memoria (TF-IDF + SVM)
+# 3. Clasificador de intenciones en memoria (TF-IDF + SVM)  <--- CAMBIO 1
 corpus = [
-    ("hola buenos dias buenas tardes iniciar asistente", "saludo"),
-    ("hola que tal buen dia colega teachyr4", "saludo"),
-    ("registrar falta de tarea trabajo pendiente", "registrar_incidencia"),
-    ("anotar indisciplina reporte de mala conducta alumno", "registrar_incidencia"),
-    ("capturar reporte platicando en clase incumplimiento", "registrar_incidencia"),
-    ("ver estadisticas grupales promedio general rendimiento", "consultar_estadisticas"),
-    ("mostrar graficas porcentaje de entregas calificaciones trimestre", "consultar_estadisticas"),
-    ("falla aplicacion movil error pagina web exportar pdf excel", "soporte_plataforma"),
-    ("problema iniciar sesion cuenta soporte tecnico sincronizar grupos", "soporte_plataforma"),
-    ("muchas gracias hasta luego adios finalizar conversacion", "despedida")
+    # saludo (6)
+    ("hola", "saludo"),
+    ("hola buenos dias", "saludo"),
+    ("buenas tardes asistente", "saludo"),
+    ("buenas noches teachyr4", "saludo"),
+    ("hola que tal buen dia", "saludo"),
+    ("iniciar asistente virtual hola como estas", "saludo"),
+
+    # registrar_incidencia (6)
+    ("quiero registrar una falta de tarea", "registrar_incidencia"),
+    ("falta de tarea trabajo pendiente", "registrar_incidencia"),
+    ("anotar indisciplina a un alumno", "registrar_incidencia"),
+    ("reporte de mala conducta en clase", "registrar_incidencia"),
+    ("capturar incidencia alumno platicando", "registrar_incidencia"),
+    ("levantar reporte disciplinario incumplimiento", "registrar_incidencia"),
+
+    # consultar_estadisticas (6)
+    ("ver estadisticas grupales", "consultar_estadisticas"),
+    ("consultar promedio general del grupo", "consultar_estadisticas"),
+    ("mostrar graficas de rendimiento", "consultar_estadisticas"),
+    ("porcentaje de entregas mensuales", "consultar_estadisticas"),
+    ("revisar metricas de aprovechamiento", "consultar_estadisticas"),
+    ("resumen de calificaciones del trimestre", "consultar_estadisticas"),
+
+    # soporte_plataforma (6)
+    ("falla la aplicacion movil", "soporte_plataforma"),
+    ("error en la pagina web", "soporte_plataforma"),
+    ("como exportar archivo pdf o excel", "soporte_plataforma"),
+    ("problema para iniciar sesion en mi cuenta", "soporte_plataforma"),
+    ("soporte tecnico con la plataforma", "soporte_plataforma"),
+    ("como imprimir codigos qr o sincronizar grupos", "soporte_plataforma"),
+
+    # despedida (6)
+    ("muchas gracias", "despedida"),
+    ("hasta luego asistente", "despedida"),
+    ("adios teachyr4", "despedida"),
+    ("nos vemos pronto gracias", "despedida"),
+    ("finalizar conversacion", "despedida"),
+    ("eso es todo por hoy gracias", "despedida")
 ]
 
 X_textos = [preprocesar(t) for t, _ in corpus]
@@ -119,7 +147,9 @@ y_etiquetas = [label for _, label in corpus]
 
 vectorizer = TfidfVectorizer(ngram_range=(1, 2))
 X_vec = vectorizer.fit_transform(X_textos)
-modelo_svm = SVC(C=5, kernel='linear', probability=True, random_state=42)
+
+# Sin probability=True para evitar que Platt scaling invierta los botones  <--- CAMBIO 1
+modelo_svm = SVC(C=5, kernel='linear', decision_function_shape='ovr', random_state=42)
 modelo_svm.fit(X_vec, y_etiquetas)
 
 sesiones = {}
@@ -148,9 +178,15 @@ def procesar_chat(datos: MensajeEntrada):
     if sid not in sesiones:
         sesiones[sid] = {"estado": "LIBRE", "borrador": {}}
 
-    # Guardar id_profesor en la sesión si viene desde React
-    if datos.id_profesor:
-        sesiones[sid]["id_profesor"] = datos.id_profesor
+    # Guardar id_profesor directo o extraerlo desde session_id  <--- CAMBIO 2
+    id_prof_resuelto = datos.id_profesor
+    if not id_prof_resuelto and sid.startswith("docente_"):
+        posible_id = sid.replace("docente_", "", 1).strip()
+        if posible_id.isdigit():
+            id_prof_resuelto = posible_id
+
+    if id_prof_resuelto:
+        sesiones[sid]["id_profesor"] = id_prof_resuelto
 
     # Permitir cancelar en cualquier paso
     if limpiar_basico(texto_usuario) in ["cancelar", "salir", "reiniciar"]:
@@ -296,22 +332,27 @@ def procesar_chat(datos: MensajeEntrada):
                 "respuesta": "❌ Registro cancelado. No se guardó ningún cambio. ¿En qué más puedo ayudarte?"
             }
 
-    # --- FLUJO NORMAL DE CLASIFICACIÓN CON SVM ---
+    # --- FLUJO NORMAL DE CLASIFICACIÓN CON SVM ---  <--- CAMBIO 3
     if not texto_norm:
-        return {"intencion": "desconocida", "respuesta": "Por favor escribe una consulta o sube una evidencia fotográfica."}
+        return {"intencion": "desconocida", "confianza": 0.0, "respuesta": "Por favor escribe una consulta o sube una evidencia fotográfica."}
 
     vec_usuario = vectorizer.transform([texto_norm])
-    probabilidades = modelo_svm.predict_proba(vec_usuario)[0]
-    max_idx = int(np.argmax(probabilidades))
-    confianza = float(probabilidades[max_idx])
-    intencion = modelo_svm.classes_[max_idx]
 
-    if confianza < 0.28:
+    # Si ninguna palabra clave coincide con el vocabulario, activar fallback
+    if vec_usuario.nnz == 0:
         return {
             "intencion": "desconocida",
-            "confianza": round(confianza, 2),
+            "confianza": 0.0,
             "respuesta": "Disculpa, no logré identificar tu solicitud. Puedo ayudarte a **registrar tareas o indisciplinas**, **consultar estadísticas** o **clasificar fotos de evidencias escolares**."
         }
+
+    # Predicción directa del hiperplano SVM + confianza estimada
+    intencion = modelo_svm.predict(vec_usuario)[0]
+    scores = modelo_svm.decision_function(vec_usuario)[0]
+    exp_scores = np.exp(scores - np.max(scores))
+    probs_est = exp_scores / np.sum(exp_scores)
+    idx_pred = list(modelo_svm.classes_).index(intencion)
+    confianza = float(probs_est[idx_pred])
 
     if intencion == "registrar_incidencia":
         tipo = "Falta de Tarea / Trabajo" if "tare" in texto_norm or "trabaj" in texto_norm else "Reporte de Conducta / Indisciplina"
@@ -323,9 +364,35 @@ def procesar_chat(datos: MensajeEntrada):
             "respuesta": f"Entendido, iniciaremos un registro de **{tipo}**. Para comenzar, ¿cuál es el **nombre o apellido del alumno**?"
         }
 
+    if intencion == "consultar_estadisticas":
+        id_prof = sesiones[sid].get("id_profesor")
+        resumen_bd = ""
+        if id_prof:
+            try:
+                r_g = requests.get(f"{API_BACKEND_URL}/api/grupos/profesor/{id_prof}", timeout=20)
+                r_i = requests.get(f"{API_BACKEND_URL}/api/incidencias/profesor/{id_prof}", timeout=20)
+                total_grupos = len(r_g.json()) if r_g.status_code == 200 else 0
+                total_inc = len(r_i.json()) if r_i.status_code == 200 else 0
+                resumen_bd = (
+                    f"📊 **Resumen Estadístico (en vivo desde tu BD):**\n"
+                    f"• **Grupos activos:** {total_grupos}\n"
+                    f"• **Incidencias totales registradas:** {total_inc}\n"
+                    f"• **Capturadas en esta sesión de chat:** {len(registros_guardados)}"
+                )
+            except Exception:
+                resumen_bd = ""
+
+        if not resumen_bd:
+            resumen_bd = f"📊 **Resumen Estadístico:** Actualmente llevas **{len(registros_guardados)} incidencia(s)** registradas mediante el asistente en esta sesión."
+
+        return {
+            "intencion": intencion,
+            "confianza": round(confianza, 2),
+            "respuesta": resumen_bd
+        }
+
     respuestas_catalogo = {
         "saludo": "¡Hola, colega! Soy tu asistente multimodal **Teachyr4**. Puedo registrar tareas o indisciplinas en tu base de datos, consultar estadísticas o analizar fotografías de evidencias escolares.",
-        "consultar_estadisticas": f"📊 **Resumen Estadístico:** Actualmente llevas **{len(registros_guardados)} incidencia(s)** registradas mediante el asistente en esta sesión.",
         "soporte_plataforma": "🛠️ **Soporte Teachyr4:** Para exportar tu Cuadro de Calificaciones a Excel, descargar Boletas en Word/PDF o imprimir los códigos QR, usa los botones superiores dentro de cada grupo.",
         "despedida": "¡Con mucho gusto, profesor(a)! Que tengas una excelente jornada en el aula."
     }
@@ -367,9 +434,16 @@ async def clasificar_imagen_multimodal(
         etiqueta_amigable = "Evidencia de Tarea / Apuntes en Cuaderno"
         confianza_vis = 0.96
 
+    # Respaldo de id_profesor desde session_id  <--- CAMBIO 2
+    id_prof_resuelto = id_profesor or sesiones.get(session_id, {}).get("id_profesor")
+    if not id_prof_resuelto and session_id.startswith("docente_"):
+        posible_id = session_id.replace("docente_", "", 1).strip()
+        if posible_id.isdigit():
+            id_prof_resuelto = posible_id
+
     sesiones[session_id] = {
         "estado": "ESPERANDO_ALUMNO",
-        "id_profesor": id_profesor or sesiones.get(session_id, {}).get("id_profesor"),
+        "id_profesor": id_prof_resuelto,
         "borrador": {"tipo": f"Evidencia Fotográfica ({etiqueta_amigable})"}
     }
 

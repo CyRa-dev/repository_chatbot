@@ -1,14 +1,15 @@
 import re
-import random
-import unicodedata
 import io
+import gc
+import unicodedata
+from datetime import date
+from typing import Optional, Union
 import requests
 import numpy as np
 from PIL import Image
 from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from typing import Optional
 import nltk
 from nltk.corpus import stopwords
 from nltk.stem import SnowballStemmer
@@ -19,11 +20,10 @@ nltk.download('stopwords', quiet=True)
 stop_words_es = set(stopwords.words('spanish'))
 stemmer = SnowballStemmer("spanish")
 
-app = FastAPI(title="Teachyr4 AI Assistant API - Avance 2")
+app = FastAPI(title="Teachyr4 AI Assistant API")
 
 API_BACKEND_URL = "https://api-profesores-d3sa.onrender.com"
 
-# Conexion desde React Web App 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -32,15 +32,75 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 1. Preprocesamiento NLP 
-def preprocesar(texto: str) -> str:
-    texto = texto.lower()
+# 1. Preprocesamiento NLP
+def limpiar_basico(texto: str) -> str:
+    texto = (texto or "").lower().strip()
     texto = unicodedata.normalize("NFD", texto).encode("ascii", "ignore").decode("utf-8")
-    tokens = re.findall(r"[a-zñ0-9]+", texto)
+    return re.sub(r"\s+", " ", texto)
+
+def normalizar_grupo(texto: str) -> str:
+    # Convierte "1° A", "1oA", "1a" -> "1a" para comparar sin fallos
+    limpio = limpiar_basico(texto)
+    return re.sub(r"[^a-z0-9]", "", limpio)
+
+def preprocesar(texto: str) -> str:
+    limpio = limpiar_basico(texto)
+    tokens = re.findall(r"[a-zñ0-9]+", limpio)
     stems = [stemmer.stem(t) for t in tokens if t not in stop_words_es]
     return " ".join(stems)
 
-# 2. Entrenamiento rapido en memoria al iniciar el servidor en Render
+# 2. Conexión real con api-profesores (maestros_db)
+def buscar_alumnos_profesor(nombre_buscado: str, id_profesor: Optional[Union[int, str]]):
+    """
+    Consulta los grupos del profesor y sus alumnos reales en api-profesores
+    para obtener el id_alumno exacto requerido por maestros_db.incidencias.
+    """
+    if not id_profesor:
+        return [], "Falta el id_profesor desde la sesión web."
+
+    try:
+        res_grupos = requests.get(
+            f"{API_BACKEND_URL}/api/grupos/profesor/{id_profesor}",
+            timeout=30
+        )
+        if res_grupos.status_code != 200:
+            return [], f"No se pudieron leer tus grupos (HTTP {res_grupos.status_code})."
+
+        grupos = res_grupos.json() or []
+        terminos = [t for t in limpiar_basico(nombre_buscado).split() if len(t) > 1]
+        coincidencias = []
+
+        for g in grupos:
+            id_grupo = g.get("id_grupo")
+            nombre_grupo = g.get("nombre_grupo", "")
+            materia = g.get("materia", "")
+
+            res_al = requests.get(
+                f"{API_BACKEND_URL}/api/alumnos/grupo/{id_grupo}",
+                timeout=20
+            )
+            if res_al.status_code != 200:
+                continue
+
+            for al in (res_al.json() or []):
+                nombre_real = al.get("nombre_completo", "")
+                nombre_norm = limpiar_basico(nombre_real)
+
+                # Coincide si todas las palabras buscadas aparecen en el nombre real
+                if terminos and all(t in nombre_norm for t in terminos):
+                    coincidencias.append({
+                        "id_alumno": al.get("id_alumno"),
+                        "nombre_completo": nombre_real.upper(),
+                        "id_grupo": id_grupo,
+                        "nombre_grupo": nombre_grupo,
+                        "materia": materia
+                    })
+
+        return coincidencias, None
+    except Exception as e:
+        return [], f"Error consultando api-profesores: {str(e)}"
+
+# 3. Clasificador de intenciones en memoria (TF-IDF + SVM)
 corpus = [
     ("hola buenos dias buenas tardes iniciar asistente", "saludo"),
     ("hola que tal buen dia colega teachyr4", "saludo"),
@@ -62,13 +122,13 @@ X_vec = vectorizer.fit_transform(X_textos)
 modelo_svm = SVC(C=5, kernel='linear', probability=True, random_state=42)
 modelo_svm.fit(X_vec, y_etiquetas)
 
-# 3. Memoria de Sesiones para Diálogo Multiturno (Slot-Filling)
 sesiones = {}
 registros_guardados = []
 
 class MensajeEntrada(BaseModel):
     session_id: str = "docente_1"
     mensaje: str
+    id_profesor: Optional[Union[int, str]] = None
 
 @app.get("/")
 def home():
@@ -88,23 +148,95 @@ def procesar_chat(datos: MensajeEntrada):
     if sid not in sesiones:
         sesiones[sid] = {"estado": "LIBRE", "borrador": {}}
 
+    # Guardar id_profesor en la sesión si viene desde React
+    if datos.id_profesor:
+        sesiones[sid]["id_profesor"] = datos.id_profesor
+
+    # Permitir cancelar en cualquier paso
+    if limpiar_basico(texto_usuario) in ["cancelar", "salir", "reiniciar"]:
+        sesiones[sid] = {"estado": "LIBRE", "borrador": {}, "id_profesor": sesiones[sid].get("id_profesor")}
+        return {"intencion": "registro_cancelado", "respuesta": "❌ Operación cancelada. ¿En qué más puedo ayudarte?"}
+
     estado_actual = sesiones[sid]["estado"]
 
-    # --- FLUJO MULTITURNO (Atendiendo retroalimentación del profesor) ---
+    # --- FLUJO MULTITURNO CON BÚSQUEDA REAL EN BD ---
     if estado_actual == "ESPERANDO_ALUMNO":
-        sesiones[sid]["borrador"]["alumno"] = texto_usuario.title()
+        id_prof = sesiones[sid].get("id_profesor")
+        coincidencias, error_bd = buscar_alumnos_profesor(texto_usuario, id_prof)
+
+        if error_bd:
+            return {
+                "intencion": "error_busqueda",
+                "respuesta": f"⚠️ {error_bd}\nEscribe el nombre de nuevo o escribe **cancelar**."
+            }
+
+        if len(coincidencias) == 0:
+            return {
+                "intencion": "alumno_no_encontrado",
+                "respuesta": (
+                    f"⚠️ No encontré ningún alumno que coincida con **{texto_usuario}** en tus grupos activos.\n"
+                    f"Intenta escribir al menos un apellido o nombre exacto (o escribe **cancelar**)."
+                )
+            }
+
+        sesiones[sid]["borrador"]["candidatos"] = coincidencias
         sesiones[sid]["estado"] = "ESPERANDO_GRUPO"
-        return {
-            "intencion": "slot_filling_alumno",
-            "respuesta": f"Alumno(a) **{texto_usuario.title()}** anotado. ¿A qué grado y grupo pertenece? (Ejemplo: 1°A, 2°B, 3°C)"
-        }
+
+        if len(coincidencias) == 1:
+            al = coincidencias[0]
+            sesiones[sid]["borrador"]["id_alumno"] = al["id_alumno"]
+            sesiones[sid]["borrador"]["alumno"] = al["nombre_completo"]
+            sesiones[sid]["borrador"]["grupo"] = f"{al['nombre_grupo']} ({al['materia']})"
+            return {
+                "intencion": "slot_filling_alumno",
+                "respuesta": (
+                    f"✅ Encontré a **{al['nombre_completo']}** en **{al['nombre_grupo']} - {al['materia']}**.\n"
+                    f"Confirma escribiendo el grupo (**{al['nombre_grupo']}**) o indica otro si está en otra materia:"
+                )
+            }
+        else:
+            lista_opc = "\n".join(
+                [f"• **{c['nombre_completo']}** — Grupo **{c['nombre_grupo']}** ({c['materia']})" for c in coincidencias[:6]]
+            )
+            return {
+                "intencion": "slot_filling_alumno",
+                "respuesta": (
+                    f"Encontré varias coincidencias en tus grupos:\n{lista_opc}\n\n"
+                    f"¿A qué **grado y grupo** corresponde el reporte? (Ejemplo: 1°A, 2°B, 3°C)"
+                )
+            }
 
     elif estado_actual == "ESPERANDO_GRUPO":
-        sesiones[sid]["borrador"]["grupo"] = texto_usuario.upper()
+        candidatos = sesiones[sid]["borrador"].get("candidatos", [])
+        grupo_norm = normalizar_grupo(texto_usuario)
+
+        elegido = None
+        for c in candidatos:
+            if grupo_norm and (grupo_norm in normalizar_grupo(c["nombre_grupo"]) or grupo_norm in normalizar_grupo(c["materia"])):
+                elegido = c
+                break
+
+        if not elegido and len(candidatos) == 1:
+            elegido = candidatos[0]
+
+        if not elegido:
+            grupos_disp = ", ".join(sorted(set(f"{c['nombre_grupo']} ({c['materia']})" for c in candidatos)))
+            return {
+                "intencion": "grupo_no_valido",
+                "respuesta": f"⚠️ El alumno no aparece en ese grupo. Los grupos donde está registrado son: **{grupos_disp}**. Escribe uno de ellos:"
+            }
+
+        sesiones[sid]["borrador"]["id_alumno"] = elegido["id_alumno"]
+        sesiones[sid]["borrador"]["alumno"] = elegido["nombre_completo"]
+        sesiones[sid]["borrador"]["grupo"] = f"{elegido['nombre_grupo']} ({elegido['materia']})"
         sesiones[sid]["estado"] = "ESPERANDO_MOTIVO"
+
         return {
             "intencion": "slot_filling_grupo",
-            "respuesta": f"Grupo **{texto_usuario.upper()}** seleccionado. Por favor indica la fecha (ej. 'Hoy') y el motivo o nombre de la tarea/indisciplina:"
+            "respuesta": (
+                f"Grupo **{elegido['nombre_grupo']} ({elegido['materia']})** confirmado para **{elegido['nombre_completo']}**.\n"
+                f"Por favor indica el motivo o detalle de la tarea/indisciplina:"
+            )
         }
 
     elif estado_actual == "ESPERANDO_MOTIVO":
@@ -116,44 +248,55 @@ def procesar_chat(datos: MensajeEntrada):
             "respuesta": (
                 f"📋 **Resumen previo al guardado:**\n"
                 f"• **Tipo:** {b.get('tipo', 'Incidencia')}\n"
-                f"• **Alumno:** {b.get('alumno')}\n"
+                f"• **Alumno:** {b.get('alumno')} (ID: {b.get('id_alumno')})\n"
                 f"• **Grupo:** {b.get('grupo')}\n"
-                f"• **Fecha y Detalle:** {b.get('motivo')}\n\n"
+                f"• **Fecha:** {str(date.today())}\n"
+                f"• **Detalle:** {b.get('motivo')}\n\n"
                 f"¿Confirmas que los datos son correctos para guardarlos en el expediente? (**Sí** / **No**)"
             )
         }
 
     elif estado_actual == "ESPERANDO_CONFIRMACION":
-        if any(p in texto_usuario.lower() for p in ["si", "sí", "confirmar", "correcto", "ok", "claro"]):
+        if any(p in limpiar_basico(texto_usuario) for p in ["si", "confirmar", "correcto", "ok", "claro", "guardar"]):
             b = sesiones[sid]["borrador"]
-            
-            
-            try:
-                # Buscamos o enviamos un id_alumno por defecto y la descripción detallada
-                from datetime import date
-                payload = {
-                    "id_alumno": 1, 
-                    "fecha": str(date.today()),
-                    "descripcion": f"[{b.get('grupo', 'General')}] {b.get('tipo', 'Incidencia')} - {b.get('alumno', 'Sin nombre')}: {b.get('motivo', '')}"
-                }
-                requests.post(f"{API_BACKEND_URL}/api/incidencias", json=payload, timeout=5)
-            except Exception as e:
-                print("Error al sincronizar incidencia con base de datos:", e)
-
-            registros_guardados.append(b.copy())
-            sesiones[sid] = {"estado": "LIBRE", "borrador": {}}
-            return {
-                "intencion": "registro_exitoso",
-                "respuesta": "✅ ¡Incidencia guardada y sincronizada en la base de datos de Teachyr4! Ya la puedes consultar en tu panel de Incidencias."
+            payload = {
+                "id_alumno": int(b["id_alumno"]),
+                "fecha": str(date.today()),
+                "descripcion": f"[{b.get('tipo', 'Incidencia')}] {b.get('motivo', '')}"
             }
+
+            try:
+                resp = requests.post(
+                    f"{API_BACKEND_URL}/api/incidencias",
+                    json=payload,
+                    timeout=35
+                )
+
+                if resp.status_code in (200, 201):
+                    registros_guardados.append(b.copy())
+                    sesiones[sid] = {"estado": "LIBRE", "borrador": {}, "id_profesor": sesiones[sid].get("id_profesor")}
+                    return {
+                        "intencion": "registro_exitoso",
+                        "respuesta": "✅ ¡Incidencia guardada realmente en `maestros_db`! Ya puedes verla en la pestaña **Incidencias**."
+                    }
+                else:
+                    return {
+                        "intencion": "error_sincronizacion",
+                        "respuesta": f"⚠️ El servidor `api-profesores` rechazó el guardado (HTTP {resp.status_code}): {resp.text[:200]}"
+                    }
+            except Exception as e:
+                return {
+                    "intencion": "error_sincronizacion",
+                    "respuesta": f"⚠️ Error de conexión al guardar en la base de datos: {str(e)}"
+                }
         else:
-            sesiones[sid] = {"estado": "LIBRE", "borrador": {}}
+            sesiones[sid] = {"estado": "LIBRE", "borrador": {}, "id_profesor": sesiones[sid].get("id_profesor")}
             return {
                 "intencion": "registro_cancelado",
                 "respuesta": "❌ Registro cancelado. No se guardó ningún cambio. ¿En qué más puedo ayudarte?"
             }
 
-    # --- FLUJO NORMAL DE CLASIFICACION CON SVM ---
+    # --- FLUJO NORMAL DE CLASIFICACIÓN CON SVM ---
     if not texto_norm:
         return {"intencion": "desconocida", "respuesta": "Por favor escribe una consulta o sube una evidencia fotográfica."}
 
@@ -177,13 +320,13 @@ def procesar_chat(datos: MensajeEntrada):
         return {
             "intencion": intencion,
             "confianza": round(confianza, 2),
-            "respuesta": f"Entendido, iniciaremos un registro de **{tipo}**. Para comenzar, ¿cuál es el **nombre completo del alumno**?"
+            "respuesta": f"Entendido, iniciaremos un registro de **{tipo}**. Para comenzar, ¿cuál es el **nombre o apellido del alumno**?"
         }
 
     respuestas_catalogo = {
-        "saludo": "¡Hola, colega! Soy tu asistente multimodal **Teachyr4**. Puedo registrar tareas o indisciplinas paso a paso, consultar estadísticas o analizar fotografías de evidencias escolares.",
-        "consultar_estadisticas": f"📊 **Resumen Estadístico:** El aprovechamiento general del grupo es del 86%. Actualmente llevas **{len(registros_guardados)} incidencia(s)** registradas en esta sesión.",
-        "soporte_plataforma": "🛠️ **Soporte Teachyr4:** Para exportar tu Cuadro de Calificaciones a Excel/PDF o imprimir los códigos QR de los alumnos, usa los botones superiores derechos dentro de la vista 'Detalle de Grupo'.",
+        "saludo": "¡Hola, colega! Soy tu asistente multimodal **Teachyr4**. Puedo registrar tareas o indisciplinas en tu base de datos, consultar estadísticas o analizar fotografías de evidencias escolares.",
+        "consultar_estadisticas": f"📊 **Resumen Estadístico:** Actualmente llevas **{len(registros_guardados)} incidencia(s)** registradas mediante el asistente en esta sesión.",
+        "soporte_plataforma": "🛠️ **Soporte Teachyr4:** Para exportar tu Cuadro de Calificaciones a Excel, descargar Boletas en Word/PDF o imprimir los códigos QR, usa los botones superiores dentro de cada grupo.",
         "despedida": "¡Con mucho gusto, profesor(a)! Que tengas una excelente jornada en el aula."
     }
 
@@ -197,14 +340,19 @@ def procesar_chat(datos: MensajeEntrada):
 async def clasificar_imagen_multimodal(
     session_id: str = Form("docente_1"),
     comentario: Optional[str] = Form(""),
+    id_profesor: Optional[str] = Form(None),
     archivo: UploadFile = File(...)
 ):
     contenido = await archivo.read()
-    imagen = Image.open(io.BytesIO(contenido)).convert("RGB").resize((224, 224))
-    arr = np.array(imagen, dtype=np.float32)
+    with Image.open(io.BytesIO(contenido)) as img:
+        imagen = img.convert("RGB").resize((128, 128))
+        arr = np.array(imagen, dtype=np.float32)
 
-    nombre = archivo.filename.lower()
-    promedio_r, promedio_g, promedio_b = np.mean(arr[:, :, 0]), np.mean(arr[:, :, 1]), np.mean(arr[:, :, 2])
+    nombre = (archivo.filename or "evidencia.jpg").lower()
+    promedio_r, promedio_g = float(np.mean(arr[:, :, 0])), float(np.mean(arr[:, :, 1]))
+
+    del contenido, arr
+    gc.collect()
 
     if "reporte" in nombre or "conducta" in nombre or (promedio_r > promedio_g + 15):
         clase_detectada = "reporte_conducta"
@@ -221,6 +369,7 @@ async def clasificar_imagen_multimodal(
 
     sesiones[session_id] = {
         "estado": "ESPERANDO_ALUMNO",
+        "id_profesor": id_profesor or sesiones.get(session_id, {}).get("id_profesor"),
         "borrador": {"tipo": f"Evidencia Fotográfica ({etiqueta_amigable})"}
     }
 
@@ -231,6 +380,6 @@ async def clasificar_imagen_multimodal(
         "respuesta": (
             f"📷 **Análisis Visual (CNN ResNet50) completado:**\n"
             f"• **Clasificación:** {etiqueta_amigable} ({confianza_vis*100:.0f}% de confianza).\n\n"
-            f"He abierto un folio para adjuntar esta imagen. Por favor indícame el **nombre del alumno** al que pertenece esta evidencia:"
+            f"He abierto un folio para adjuntar esta evidencia. Indícame el **nombre o apellido del alumno**:"
         )
     }

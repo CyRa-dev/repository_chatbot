@@ -1,0 +1,41 @@
+{
+  "nlp": {
+    "total_dataset": 250,
+    "train_size": 200,
+    "test_size": 50,
+    "best_params": {
+      "C": 2,
+      "gamma": "scale",
+      "kernel": "linear"
+    },
+    "cv_f1_weighted": 0.8478,
+    "accuracy": 0.84,
+    "precision": 0.8593,
+    "recall": 0.84,
+    "f1_score": 0.8398,
+    "auc_por_clase": {
+      "consultar_estadisticas": 0.99,
+      "despedida": 0.9775,
+      "registrar_incidencia": 0.9625,
+      "saludo": 0.99,
+      "soporte_plataforma": 0.9575
+    },
+    "latencia_ms": 0.072,
+    "fallback_ood_accuracy": 0.4
+  },
+  "vision": {
+    "total_dataset": 90,
+    "train_size": 63,
+    "test_size": 27,
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "auc_por_clase": {
+      "tarea_cuaderno": 1.0,
+      "reporte_conducta": 1.0,
+      "justificante_escolar": 1.0
+    },
+    "latencia_ms": 123.91
+  }
+}

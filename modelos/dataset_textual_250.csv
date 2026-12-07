@@ -1,0 +1,251 @@
+﻿texto,intencion,texto_procesado
+hola,saludo,hol
+hola buenos dias,saludo,hol buen dia
+buenos dias asistente,saludo,buen dia asistent
+buenas tardes,saludo,buen tard
+buenas tardes teachyr4,saludo,buen tard teachyr4
+buenas noches asistente escolar,saludo,buen noch asistent escol
+hola que tal,saludo,hol tal
+que tal buen dia,saludo,tal buen dia
+hola como estas,saludo,hol
+hola colega iniciar asistente,saludo,hol coleg inici asistent
+saludos cordiales,saludo,salud cordial
+buen dia profesor,saludo,buen dia profesor
+iniciar asistente virtual,saludo,inici asistent virtual
+hola necesito tu apoyo hoy,saludo,hol necesit apoy hoy
+hola quiero empezar la jornada,saludo,hol quer empez jorn
+buenos dias vamos a trabajar,saludo,buen dia ir trabaj
+hola teachyr4 estas disponible,saludo,hol teachyr4 dispon
+hey hola asistente,saludo,hey hol asistent
+buenas tardes listo para clase,saludo,buen tard list clas
+hola buen inicio de semana,saludo,hol buen inici seman
+que tal como va todo asistente,saludo,tal ir asistent
+saludos quiero usar el chat escolar,saludo,salud quer usar chat escol
+hola buenos dias colega,saludo,hol buen dia coleg
+empezar conversacion con el asistente,saludo,empez convers asistent
+hola de nuevo teachyr4,saludo,hol nuev teachyr4
+buenas noches listo para revisar grupos,saludo,buen noch list revis grup
+hola asistente me escuchas,saludo,hol asistent escuch
+buen dia quiero comenzar,saludo,buen dia quer comenz
+hola que gusto saludarte,saludo,hol gust saludart
+buenas tardes por aqui de nuevo,saludo,buen tard aqui nuev
+hola abrir asistente docente,saludo,hol abrir asistent docent
+buenos dias hoy tengo mucha chamba,saludo,buen dia hoy much chamb
+que onda asistente escolar,saludo,ondar asistent escol
+hola bienvenido a la clase,saludo,hol bienven clas
+saludos empezamos el registro,saludo,salud empez registr
+hola ya entre a la plataforma,saludo,hol plataform
+buenas tardes necesito empezar,saludo,buen tard necesit empez
+hola maestro virtual,saludo,hol maestr virtual
+buen dia teachyr4,saludo,buen dia teachyr4
+hola arranquemos la sesion,saludo,hol arranquem sesion
+buenos dias asistente de secundaria,saludo,buen dia asistent secundari
+hola saludos desde el aula,saludo,hol salud aul
+que tal buen dia teachyr4,saludo,tal buen dia teachyr4
+hola empezamos con mis grupos,saludo,hol empez grup
+buenas tardes colega virtual,saludo,buen tard coleg virtual
+hola iniciar chat docente,saludo,hol inici chat docent
+buenos dias que puedes hacer por mi,saludo,buen dia pod hac
+hola presentate asistente,saludo,hol presentat asistent
+saludos teachyr4,saludo,salud teachyr4
+hola listo para comenzar el dia,saludo,hol list comenz dia
+quiero registrar una falta de tarea,registrar_incidencia,quer registr falt tare
+anotar indisciplina a un alumno,registrar_incidencia,anot indisciplin alumn
+capturar reporte de mala conducta en clase,registrar_incidencia,captur report mal conduct clas
+el alumno no entrego la tarea de hoy,registrar_incidencia,alumn no entreg tare hoy
+reportar alumno platicando en el salon,registrar_incidencia,report alumn platic salon
+levantar reporte disciplinario por groserias,registrar_incidencia,levant report disciplinari groseri
+guardar incidencia en el expediente del estudiante,registrar_incidencia,guard incident expedient estudi
+registrar incumplimiento de trabajo en clase,registrar_incidencia,registr incumpl trabaj clas
+poner falta de tarea a un estudiante de primero,registrar_incidencia,pon falt tare estudi primer
+anotar reporte por conducta inapropiada,registrar_incidencia,anot report conduct inapropi
+el estudiante se peleo en clase y se hablo a su papa,registrar_incidencia,estudi pele clas habl pap
+registrar que no trajo su cuaderno de trabajo,registrar_incidencia,registr no tra cuadern trabaj
+agregar incidencia de conducta al grupo segundo b,registrar_incidencia,agreg incident conduct grup segund
+anotar falta de proyecto final,registrar_incidencia,anot falt proyect final
+capturar reporte porque interrumpio la clase,registrar_incidencia,captur report interrump clas
+necesito levantar una incidencia escolar,registrar_incidencia,necesit levant incident escol
+registrar tarea pendiente de ingles,registrar_incidencia,registr tare pendient ingl
+reportar mal comportamiento en el laboratorio,registrar_incidencia,report mal comport laboratori
+anotar que el alumno falto con la actividad,registrar_incidencia,anot alumn falt activ
+quiero reportar a un estudiante por usar el celular,registrar_incidencia,quer report estudi usar celul
+levantar citatorio por indisciplina reiterada,registrar_incidencia,levant citatori indisciplin reiter
+guardar falta de entrega de cuestionario,registrar_incidencia,guard falt entreg cuestionari
+anotar incidencia por salir del salon sin permiso,registrar_incidencia,anot incident sal salon sin permis
+registrar reporte de conducta para prefectura,registrar_incidencia,registr report conduct prefectur
+no cumplio con la tarea de historia ayer,registrar_incidencia,no cumpli tare histori ayer
+quiero capturar una indisciplina nueva,registrar_incidencia,quer captur indisciplin nuev
+poner reporte por faltar al respeto a un companero,registrar_incidencia,pon report falt respet companer
+anotar que no realizo los ejercicios de clase,registrar_incidencia,anot no realac ejercici clas
+registrar incidencia disciplinaria urgente,registrar_incidencia,registr incident disciplinari urgent
+falta de tarea para alumno de tercero c,registrar_incidencia,falt tare alumn tercer
+reportar desorden durante el examen,registrar_incidencia,report desord exam
+guardar aviso de conducta negativa,registrar_incidencia,guard avis conduct negat
+el alumno no llevo material de informatica,registrar_incidencia,alumn no llev material informat
+anotar reporte por llegar tarde y molestar,registrar_incidencia,anot report lleg tard molest
+registrar falta de entrega del mapa mental,registrar_incidencia,registr falt entreg map mental
+capturar indisciplina por arrojar objetos,registrar_incidencia,captur indisciplin arroj objet
+agregar reporte escolar al historial del alumno,registrar_incidencia,agreg report escol historial alumn
+quiero anotar una tarea no entregada,registrar_incidencia,quer anot tare no entreg
+registrar mala conducta durante la explicacion,registrar_incidencia,registr mal conduct explic
+levantar reporte por agresion verbal en el aula,registrar_incidencia,levant report agresion verbal aul
+anotar incumplimiento de practica en computadora,registrar_incidencia,anot incumpl practic comput
+necesito registrar una nueva falta de trabajo,registrar_incidencia,necesit registr nuev falt trabaj
+reportar alumno distraido que no trabaja,registrar_incidencia,report alumn distr no trabaj
+capturar incidencia por danar mobiliario,registrar_incidencia,captur incident dan mobiliari
+poner anotacion de conducta en expediente,registrar_incidencia,pon anot conduct expedient
+registrar que dejo incompleta la actividad,registrar_incidencia,registr dej incomplet activ
+levantar acta de indisciplina a estudiante,registrar_incidencia,levant acta indisciplin estudi
+guardar falta de tarea del dia de hoy,registrar_incidencia,guard falt tare dia hoy
+reportar falta de respeto al docente,registrar_incidencia,report falt respet docent
+quiero registrar una incidencia de conducta ahora,registrar_incidencia,quer registr incident conduct ahor
+ver estadisticas grupales,consultar_estadisticas,ver estadist grupal
+consultar promedio general del grupo,consultar_estadisticas,consult promedi general grup
+mostrar graficas de rendimiento escolar,consultar_estadisticas,mostr grafic rendimient escol
+cual es el porcentaje de entregas mensuales,consultar_estadisticas,porcentaj entreg mensual
+revisar metricas de aprovechamiento,consultar_estadisticas,revis metric aprovech
+ver historial acumulado del trimestre,consultar_estadisticas,ver historial acumul trimestr
+cuantas tareas faltan por entregar en segundo,consultar_estadisticas,cuant tare falt entreg segund
+quien es el alumno con mas reportes de conducta,consultar_estadisticas,alumn mas report conduct
+mostrar resumen de calificaciones del trimestre,consultar_estadisticas,mostr resum calif trimestr
+estadisticas de asistencia y tareas,consultar_estadisticas,estadist asistent tare
+consultar promedios de primero a,consultar_estadisticas,consult promedi primer
+ver grafica de indisciplinas del mes,consultar_estadisticas,ver grafic indisciplin mes
+cuantos alumnos estan en riesgo de reprobar,consultar_estadisticas,cuant alumn estar riesg reprob
+dame el reporte estadistico de mis grupos,consultar_estadisticas,dam report estadist grup
+como va el aprovechamiento general de tercero,consultar_estadisticas,ir aprovech general tercer
+cuantas incidencias tengo registradas esta semana,consultar_estadisticas,cuant incident registr seman
+quiero revisar el indice de reprobacion grupal,consultar_estadisticas,quer revis indic reprob grupal
+mostrar lista de estudiantes con mas faltas,consultar_estadisticas,mostr list estudi mas falt
+cual es el promedio de ingles en primero b,consultar_estadisticas,promedi ingl primer
+ver porcentaje de cumplimiento de actividades,consultar_estadisticas,ver porcentaj cumplimient activ
+resumen general de reportes disciplinarios,consultar_estadisticas,resum general report disciplinari
+cuantos trabajos faltantes acumula el grupo,consultar_estadisticas,cuant trabaj faltant acumul grup
+consultar indicadores de rendimiento academico,consultar_estadisticas,consult indic rendimient academ
+muestrame las estadisticas de hoy,consultar_estadisticas,muestram estadist hoy
+quienes requieren seguimiento academico urgente,consultar_estadisticas,requer seguimient academ urgent
+ver balance de calificaciones aprobatorias,consultar_estadisticas,ver balanc calif aprobatori
+cuantos alumnos tienen promedio menor a seis,consultar_estadisticas,cuant alumn promedi menor seis
+estadisticas acumuladas de conducta por grupo,consultar_estadisticas,estadist acumul conduct grup
+revisar desempeno escolar de segundo b,consultar_estadisticas,revis desempen escol segund
+dame el conteo total de incidencias registradas,consultar_estadisticas,dam conte total incident registr
+consultar tasa de entrega de tareas del periodo,consultar_estadisticas,consult tas entreg tare period
+mostrar comparativa de promedios entre grupos,consultar_estadisticas,mostr compar promedi grup
+que grupo tiene mejor aprovechamiento,consultar_estadisticas,grup mejor aprovech
+ver metricas de asistencia del trimestre actual,consultar_estadisticas,ver metric asistent trimestr actual
+cuantos reportes de conducta lleva primero a,consultar_estadisticas,cuant report conduct llev primer
+analizar resultados academicos del parcial,consultar_estadisticas,analiz result academ parcial
+consultar total de alumnos activos por materia,consultar_estadisticas,consult total alumn activ materi
+quiero ver los numeros de rendimiento escolar,consultar_estadisticas,quer ver numer rendimient escol
+resumen de faltas e inasistencias del mes,consultar_estadisticas,resum falt inasistent mes
+ver top de alumnos con rezago educativo,consultar_estadisticas,ver top alumn rezag educ
+como estan las calificaciones generales de hoy,consultar_estadisticas,estar calif general hoy
+consultar diagnostico estadistico del salon,consultar_estadisticas,consult diagnost estadist salon
+cuantas faltas de tarea hay en el registro,consultar_estadisticas,cuant falt tare registr
+mostrar estadisticas del panel docente,consultar_estadisticas,mostr estadist panel docent
+ver resumen de entregas y promedios,consultar_estadisticas,ver resum entreg promedi
+dame las cifras de conducta del trimestre,consultar_estadisticas,dam cifr conduct trimestr
+revisar avance porcentual de actividades,consultar_estadisticas,revis avanc porcentual activ
+consultar reporte cuantitativo del grupo,consultar_estadisticas,consult report cuantit grup
+quien tiene mayor promedio en el salon,consultar_estadisticas,mayor promedi salon
+ver resumen estadistico completo,consultar_estadisticas,ver resum estadist complet
+falla la aplicacion movil al guardar,soporte_plataforma,fall aplic movil guard
+tengo un error en la pagina web,soporte_plataforma,error pagin web
+como puedo exportar el archivo a pdf o excel,soporte_plataforma,pod export archiv pdf excel
+problema para iniciar sesion en mi cuenta,soporte_plataforma,problem inici sesion  cuent
+necesito soporte tecnico con la plataforma,soporte_plataforma,necesit soport tecnic plataform
+como configurar mi perfil docente,soporte_plataforma,configur perfil docent
+donde descargo el cuadro de calificaciones,soporte_plataforma,descarg cuadr calif
+no se sincronizan mis grupos en el dashboard,soporte_plataforma,no sincroniz grup dashboard
+ayuda para importar lista de alumnos en csv,soporte_plataforma,ayud import list alumn csv
+como imprimir los codigos qr de los alumnos,soporte_plataforma,imprim codig qr alumn
+error al abrir el panel de control web,soporte_plataforma,error abrir panel control web
+la pagina no carga mis grupos activos,soporte_plataforma,pagin no carg grup activ
+como genero las boletas en formato word,soporte_plataforma,gener bolet format word
+donde agrego un nuevo criterio de evaluacion,soporte_plataforma,agreg nuev criteri evalu
+no funciona el boton de tomar lista hoy,soporte_plataforma,no funcion boton tom list hoy
+como edito el porcentaje de un criterio,soporte_plataforma,edit porcentaj criteri
+me marca error al subir el archivo csv,soporte_plataforma,marc error sub archiv csv
+donde puedo crear un nuevo grupo escolar,soporte_plataforma,pod cre nuev grup escol
+como agrego una clase a mi horario semanal,soporte_plataforma,agreg clas horari semanal
+no puedo descargar la boleta pdf del estudiante,soporte_plataforma,no pod descarg bolet pdf estudi
+ayuda para eliminar un alumno de la lista,soporte_plataforma,ayud elimin alumn list
+como escaneo el codigo qr de las tareas,soporte_plataforma,escane codig qr tare
+se trabo la aplicacion en mi telefono,soporte_plataforma,trab aplic telefon
+olvide mi contrasena para entrar a teachyr4,soporte_plataforma,olvid contrasen entrar teachyr4
+donde veo la pestana de incidencias guardadas,soporte_plataforma,ver pestan incident guard
+como cambio de trimestre uno a trimestre dos,soporte_plataforma,cambi trimestr trimestr dos
+tengo dudas sobre como usar el cuadro de notas,soporte_plataforma,dud usar cuadr not
+error de conexion con el servidor de profesores,soporte_plataforma,error conexion servidor profesor
+como registro un examen por numero de aciertos,soporte_plataforma,registr exam numer aciert
+donde pongo la etiqueta tdah o tea a un alumno,soporte_plataforma,pon etiquet tdah tea alumn
+no aparecen mis actividades al cambiar periodo,soporte_plataforma,no aparec activ cambi period
+instrucciones para exportar excel del grupo,soporte_plataforma,instruccion export excel grup
+como imprimo dos boletas por hoja carta,soporte_plataforma,imprim dos bolet hoj cart
+me sale pantalla en blanco al entrar al sistema,soporte_plataforma,sal pantall blanc entrar sistem
+necesito ayuda tecnica con la app de maestros,soporte_plataforma,necesit ayud tecnic app maestr
+como borro una clase de mi horario,soporte_plataforma,borr clas horari
+no me deja guardar una calificacion editada,soporte_plataforma,no dej guard calif edit
+donde se actualiza la lista de asistencia,soporte_plataforma,actualiz list asistent
+como subo una foto de evidencia al asistente,soporte_plataforma,sub fot evident asistent
+problema al cargar la base de datos escolar,soporte_plataforma,problem carg bas dat escol
+guia rapida para usar el panel web,soporte_plataforma,gui rap usar panel web
+como agrego un alumno manualmente al grupo,soporte_plataforma,agreg alumn manual grup
+la web tarda mucho en responder al iniciar,soporte_plataforma,web tard respond inici
+donde encuentro el boton para cerrar sesion,soporte_plataforma,encontr boton cerr sesion
+como filtro mis grupos por grado escolar,soporte_plataforma,filtr grup grad escol
+error inesperado al generar reporte imprimible,soporte_plataforma,error inesper gener report imprim
+ayuda para configurar periodos bimestrales,soporte_plataforma,ayud configur period bimestral
+no se guarda el estado de retardo o falta,soporte_plataforma,no guard retard falt
+como uso el buscador rapido de alumnos,soporte_plataforma,uso buscador rap alumn
+solicito orientacion sobre herramientas web,soporte_plataforma,solicit orient herramient web
+muchas gracias por la ayuda,despedida,much graci ayud
+hasta luego asistente,despedida,lueg asistent
+adios teachyr4,despedida,adi teachyr4
+nos vemos pronto,despedida,ver pront
+finalizar conversacion,despedida,finaliz convers
+excelente apoyo muchas gracias,despedida,excelent apoy much graci
+eso es todo por hoy gracias,despedida,hoy graci
+cerrar asistente escolar,despedida,cerr asistent escol
+gracias hasta manana,despedida,graci manan
+terminar sesion de chat,despedida,termin sesion chat
+listo gracias ya termine,despedida,list graci termin
+nos vemos en la siguiente clase,despedida,ver siguient clas
+adios buen dia,despedida,adi buen dia
+gracias por tu apoyo colega,despedida,graci apoy coleg
+ya quedo todo listo adios,despedida,qued list adi
+hasta pronto teachyr4,despedida,pront teachyr4
+me despido gracias,despedida,desp graci
+perfecto seria todo por ahora,despedida,perfect seri ahor
+salir del chat gracias,despedida,sal chat graci
+muy amable hasta luego,despedida,amabl lueg
+terminamos por hoy buen descanso,despedida,termin hoy buen descans
+gracias nos vemos luego,despedida,graci ver lueg
+chao asistente virtual,despedida,cha asistent virtual
+con eso es suficiente gracias,despedida,suficient graci
+cerramos sesion hasta pronto,despedida,cerr sesion pront
+mil gracias por ayudarme,despedida,mil graci ayudar y
+que tengas buena tarde adios,despedida,buen tard adi
+ya no necesito nada mas gracias,despedida,no necesit mas graci
+hasta la proxima clase,despedida,proxim clas
+adios muchas gracias por todo,despedida,adi much graci
+listo me retiro gracias,despedida,list retir graci
+buen trabajo nos vemos manana,despedida,buen trabaj ver manan
+fin de la conversacion gracias,despedida,fin convers graci
+te agradezco el apoyo adios,despedida,agradec apoy adi
+ya conclui mis registros gracias,despedida,conclui registr graci
+hasta luego que estes bien,despedida,lueg estser bien
+nos vemos despues asistente,despedida,ver despu asistent
+excelente servicio gracias adios,despedida,excelent servici graci adi
+seria todo muchas gracias,despedida,seri much graci
+me voy a clase hasta luego,despedida,ir clas lueg
+gracias por agilizar mi trabajo adios,despedida,graci agiliz trabaj adi
+bye teachyr4,despedida,bye teachyr4
+hasta pronto y gracias,despedida,pront graci
+desconectar asistente por hoy,despedida,desconect asistent hoy
+todo en orden muchas gracias,despedida,orden much graci
+gracias por la atencion hasta luego,despedida,graci atencion lueg
+nos vemos pronto colega,despedida,ver pront coleg
+ya termine de capturar adios,despedida,termin captur adi
+buenas noches y gracias,despedida,buen noch graci
+finalizar ayuda por ahora,despedida,finaliz ayud ahor

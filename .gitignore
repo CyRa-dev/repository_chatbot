@@ -1,0 +1,4 @@
+modelos/*.keras
+dataset_imagenes_final/
+monitoreo_api.log
+__pycache__/

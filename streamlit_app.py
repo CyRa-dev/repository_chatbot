@@ -17,7 +17,8 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Estilos suaves orientados al dominio escolar
+URL_PROFESORES_API = "https://api-profesores-d3sa.onrender.com"
+
 st.markdown(
     """
     <style>
@@ -32,6 +33,15 @@ st.markdown(
     .header-box p { margin: 0.3rem 0 0 0; font-size: 0.95rem; opacity: 0.92; }
     .badge-ok { background:#DCFCE7; color:#166534; padding:4px 10px; border-radius:12px; font-weight:700; font-size:0.82rem; }
     .badge-err { background:#FEE2E2; color:#991B1B; padding:4px 10px; border-radius:12px; font-weight:700; font-size:0.82rem; }
+    .docente-box {
+        background: #EFF6FF;
+        border: 1px solid #BFDBFE;
+        color: #1E3A8A;
+        padding: 0.7rem 0.9rem;
+        border-radius: 10px;
+        margin-bottom: 0.8rem;
+        font-size: 0.88rem;
+    }
     .trace-card {
         background: #F8FAFC;
         border-left: 4px solid #2563EB;
@@ -45,47 +55,113 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# URL inicial desde secrets de Streamlit Cloud o entorno local
+# URL de la API Flask desde Secrets o entorno local
 URL_POR_DEFECTO = "http://127.0.0.1:5000"
 try:
     if "API_FLASK_URL" in st.secrets:
-        URL_POR_DEFECTO = st.secrets["API_FLASK_URL"].rstrip("/")
+        val_secret = str(st.secrets["API_FLASK_URL"]).strip().rstrip("/")
+        if val_secret and "tu-url-generada" not in val_secret:
+            URL_POR_DEFECTO = val_secret
 except Exception:
     pass
 
-# Inicialización de estado de sesión
+def mensaje_bienvenida(nombre_docente: str) -> dict:
+    return {
+        "rol": "assistant",
+        "texto": (
+            f"¡Hola, **{nombre_docente}**! Soy el **Agente Inteligente Híbrido Teachyr4**. "
+            "Puedo registrar tareas o indisciplinas paso a paso en tu base de datos, "
+            "evaluar alertas de riesgo escolar y clasificar evidencias fotográficas con **ResNet50**."
+        ),
+        "intencion": "saludo",
+        "confianza": 1.0,
+        "latencia_ms": 0.0,
+        "traza_agente": {
+            "capa_activada": "Reactiva (Sesión autenticada)",
+            "percepcion": f"Acceso verificado para {nombre_docente}",
+            "decision": "Aislar espacio de trabajo por docente y habilitar módulos IA",
+            "nivel_riesgo": "N/A",
+        },
+    }
+
+# Estado de autenticación y sesión
 if "api_url" not in st.session_state:
     st.session_state.api_url = URL_POR_DEFECTO
+if "autenticado" not in st.session_state:
+    st.session_state.autenticado = False
 if "id_profesor" not in st.session_state:
-    st.session_state.id_profesor = "1"
+    st.session_state.id_profesor = None
+if "nombre_profesor" not in st.session_state:
+    st.session_state.nombre_profesor = ""
+if "correo_profesor" not in st.session_state:
+    st.session_state.correo_profesor = ""
 if "mensajes" not in st.session_state:
-    st.session_state.mensajes = [
-        {
-            "rol": "assistant",
-            "texto": (
-                "¡Hola, colega! Soy el **Agente Inteligente Híbrido Teachyr4**. "
-                "Puedo registrar tareas o indisciplinas paso a paso en tu base de datos, "
-                "evaluar alertas de riesgo escolar y clasificar evidencias fotográficas con **ResNet50**."
-            ),
-            "intencion": "saludo",
-            "confianza": 1.0,
-            "latencia_ms": 0.0,
-            "traza_agente": {
-                "capa_activada": "Reactiva (Inicio de sesión)",
-                "percepcion": "Apertura de interfaz docente Streamlit",
-                "decision": "Presentar capacidades del sistema multimodal",
-                "nivel_riesgo": "N/A",
-            },
-        }
-    ]
+    st.session_state.mensajes = [mensaje_bienvenida("Docente")]
 if "ultima_traza" not in st.session_state:
     st.session_state.ultima_traza = st.session_state.mensajes[0]["traza_agente"]
 
 
+def iniciar_sesion_docente(correo_ingresado: str, password_ingresado: str):
+    correo_limpio = (correo_ingresado or "").strip()
+    if not correo_limpio or not password_ingresado:
+        return False, "Ingresa tu correo electrónico y contraseña."
+
+    try:
+        resp = requests.post(
+            f"{URL_PROFESORES_API}/api/profesores/login",
+            json={"correo": correo_limpio, "password": password_ingresado},
+            timeout=35,
+        )
+        if resp.status_code == 200:
+            data = resp.json() or {}
+            id_prof = data.get("id_profesor")
+            if not id_prof:
+                return False, "La respuesta del servidor no incluyó el identificador del docente."
+
+            nombre_doc = (
+                data.get("nombre_completo")
+                or data.get("nombre")
+                or correo_limpio.split("@")[0]
+            )
+
+            st.session_state.autenticado = True
+            st.session_state.id_profesor = str(id_prof)
+            st.session_state.nombre_profesor = str(nombre_doc)
+            st.session_state.correo_profesor = correo_limpio
+            st.session_state.mensajes = [mensaje_bienvenida(str(nombre_doc))]
+            st.session_state.ultima_traza = st.session_state.mensajes[0]["traza_agente"]
+            st.session_state.pop("diagnostico_agente", None)
+            st.session_state.pop("ultimo_resultado_visual", None)
+            return True, "Acceso concedido."
+        elif resp.status_code in (400, 401, 404):
+            return False, "Correo o contraseña incorrectos. Verifica tus credenciales."
+        else:
+            return False, f"Error de autenticación (HTTP {resp.status_code}). Intenta nuevamente."
+    except requests.exceptions.Timeout:
+        return False, "El servidor de autenticación tardó en responder (puede estar iniciando); intenta de nuevo."
+    except requests.exceptions.ConnectionError:
+        return False, "No se pudo conectar con el servicio de autenticación de docentes."
+    except Exception as e:
+        return False, f"Error inesperado al iniciar sesión: {str(e)}"
+
+
+def cerrar_sesion_docente():
+    st.session_state.autenticado = False
+    st.session_state.id_profesor = None
+    st.session_state.nombre_profesor = ""
+    st.session_state.correo_profesor = ""
+    st.session_state.mensajes = [mensaje_bienvenida("Docente")]
+    st.session_state.ultima_traza = st.session_state.mensajes[0]["traza_agente"]
+    st.session_state.pop("diagnostico_agente", None)
+    st.session_state.pop("ultimo_resultado_visual", None)
+
+
 # ------------------------------------------------------------------------------
-# CLIENTE HTTP CON MANEJO DE ERRORES AMIGABLE PARA EL DOCENTE
+# CLIENTE HTTP HACIA LA API FLASK CON MANEJO DE ERRORES
 # ------------------------------------------------------------------------------
 def consultar_health(base_url: str):
+    if not base_url or not base_url.startswith("http"):
+        return False, {"error": "Ingresa una URL válida (http://127.0.0.1:5000 o https://....trycloudflare.com)."}
     try:
         r = requests.get(f"{base_url}/health", timeout=8)
         if r.status_code == 200:
@@ -153,23 +229,17 @@ def enviar_mensaje_chat(texto: str):
 
 
 # ------------------------------------------------------------------------------
-# BARRA LATERAL: CONFIGURACIÓN, CONEXIÓN Y ESTADO DEL AGENTE
+# BARRA LATERAL: CONEXIÓN, DOCENTE AUTENTICADO Y TRAZA
 # ------------------------------------------------------------------------------
 with st.sidebar:
     st.markdown("### ⚙️ Configuración de Conexión")
     url_input = st.text_input(
         "URL de la API REST (Flask / Cloudflare Tunnel)",
         value=st.session_state.api_url,
-        help="En local usa http://127.0.0.1:5000. En la nube pega la URL https://xxxx.trycloudflare.com",
+        help="En local usa http://127.0.0.1:5000. En la nube pega la URL activa https://....trycloudflare.com",
     ).strip().rstrip("/")
     if url_input:
         st.session_state.api_url = url_input
-
-    st.session_state.id_profesor = st.text_input(
-        "ID del Profesor (maestros_db)",
-        value=st.session_state.id_profesor,
-        help="ID registrado en la tabla profesores de Teachyr4.",
-    ).strip()
 
     ok_health, info_health = consultar_health(st.session_state.api_url)
     if ok_health:
@@ -183,35 +253,86 @@ with st.sidebar:
         st.markdown('<span class="badge-err">🔴 API sin conexión</span>', unsafe_allow_html=True)
         st.error(info_health.get("error", "Error de conexión"))
 
-    st.divider()
-    st.markdown("### 🧠 Última Traza del Agente")
-    traza = st.session_state.ultima_traza or {}
+    if st.session_state.autenticado:
+        st.divider()
+        st.markdown("### 👨‍🏫 Sesión Docente Activa")
+        st.markdown(
+            f"""
+            <div class="docente-box">
+                <b>{st.session_state.nombre_profesor}</b><br>
+                <span>{st.session_state.correo_profesor}</span><br>
+                <small>Espacio aislado (ID: {st.session_state.id_profesor})</small>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        col_r1, col_r2 = st.columns(2)
+        with col_r1:
+            if st.button("🔄 Limpiar chat", use_container_width=True):
+                st.session_state.mensajes = [mensaje_bienvenida(st.session_state.nombre_profesor)]
+                st.rerun()
+        with col_r2:
+            if st.button("🚪 Salir", use_container_width=True):
+                cerrar_sesion_docente()
+                st.rerun()
+
+        st.divider()
+        st.markdown("### 🧠 Última Traza del Agente")
+        traza = st.session_state.ultima_traza or {}
+        st.markdown(
+            f"""
+            <div class="trace-card">
+                <b>Capa:</b> {traza.get('capa_activada', 'N/A')}<br>
+                <b>Percepción:</b> {traza.get('percepcion', 'N/A')}<br>
+                <b>Decisión:</b> {traza.get('decision', 'N/A')}<br>
+                <b>Riesgo:</b> {traza.get('nivel_riesgo', 'N/A')}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+
+# ------------------------------------------------------------------------------
+# PANTALLA DE INICIO DE SESIÓN MULTIUSUARIO (SI NO HA INICIADO SESIÓN)
+# ------------------------------------------------------------------------------
+if not st.session_state.autenticado:
     st.markdown(
-        f"""
-        <div class="trace-card">
-            <b>Capa:</b> {traza.get('capa_activada', 'N/A')}<br>
-            <b>Percepción:</b> {traza.get('percepcion', 'N/A')}<br>
-            <b>Decisión:</b> {traza.get('decision', 'N/A')}<br>
-            <b>Riesgo:</b> {traza.get('nivel_riesgo', 'N/A')}
+        """
+        <div class="header-box">
+            <h1>🔐 TeaChYr4 — Acceso Docente Multimodal</h1>
+            <p>Inicia sesión con tu correo y contraseña institucional para acceder a tus grupos, evidencias y alertas de riesgo</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    st.divider()
-    if st.button("🔄 Reiniciar conversación", use_container_width=True):
-        st.session_state.mensajes = st.session_state.mensajes[:1]
-        st.rerun()
+    _, col_login, _ = st.columns([1, 1.35, 1])
+    with col_login:
+        st.subheader("Iniciar Sesión")
+        with st.form("form_login_docente", clear_on_submit=False):
+            correo_form = st.text_input("Correo electrónico", placeholder="docente@escuela.edu.mx")
+            password_form = st.text_input("Contraseña", type="password", placeholder="••••••••")
+            submit_login = st.form_submit_button("Ingresar al panel docente", type="primary", use_container_width=True)
+
+        if submit_login:
+            with st.spinner("Verificando credenciales del docente..."):
+                ok_login, msg_login = iniciar_sesion_docente(correo_form, password_form)
+            if ok_login:
+                st.rerun()
+            else:
+                st.error(f"⚠️ {msg_login}")
+
+    st.stop()
 
 
 # ------------------------------------------------------------------------------
-# ENCABEZADO PRINCIPAL
+# ENCABEZADO PRINCIPAL (USUARIO AUTENTICADO)
 # ------------------------------------------------------------------------------
 st.markdown(
-    """
+    f"""
     <div class="header-box">
-        <h1>🤖 Teachyr4 — Plataforma Inteligente de Apoyo Docente</h1>
-        <p>Integración Multimodal: Procesamiento de Lenguaje Natural (TF-IDF + SVM) • Visión por Computadora (CNN ResNet50) • Agente Inteligente Híbrido</p>
+        <h1>🤖 Teachyr4 — {st.session_state.nombre_profesor}</h1>
+        <p>Integración Multimodal: NLP (TF-IDF + SVM) • Visión por Computadora (CNN ResNet50) • Agente Inteligente Híbrido</p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -263,7 +384,7 @@ with tab_chat:
                 lat_txt = f" • Latencia: {msg['latencia_ms']:.1f} ms" if msg.get("latencia_ms") else ""
                 st.caption(f"Intención: `{msg['intencion']}`{conf_txt}{lat_txt}")
 
-    entrada_usuario = st.chat_input("Escribe tu solicitud docente (ej. 'Anotar reporte de conducta' o el nombre del alumno)...")
+    entrada_usuario = st.chat_input("Escribe tu solicitud docente (ej. 'Anotar reporte de conducta' o el apellido del alumno)...")
     if entrada_usuario:
         enviar_mensaje_chat(entrada_usuario)
         st.rerun()
@@ -276,7 +397,7 @@ with tab_vision:
     st.subheader("Clasificación Automática de Evidencias Escolares (CNN ResNet50)")
     st.write(
         "Sube la fotografía de un cuaderno, un reporte de conducta o un justificante escolar. "
-        "El modelo **ResNet50** en Flask clasificará la evidencia y el **Agente Híbrido** abrirá automáticamente un folio en el chat para vincularla al alumno."
+        "El modelo **ResNet50** en Flask clasificará la evidencia y el **Agente Híbrido** abrirá automáticamente un folio en el chat para vincularla a un alumno de tus grupos."
     )
 
     col_izq, col_der = st.columns([1, 1])
@@ -309,7 +430,6 @@ with tab_vision:
                             st.session_state.ultimo_resultado_visual = res
                             st.session_state.ultima_traza = res.get("traza_agente", {})
 
-                            # Inyectar resultado multimodal al historial del chat
                             st.session_state.mensajes.append({
                                 "rol": "user",
                                 "texto": f"📎 Evidencia enviada: `{archivo_img.name}`",
@@ -324,7 +444,7 @@ with tab_vision:
                                 "latencia_ms": res.get("latencia_ms", 0.0),
                                 "traza_agente": res.get("traza_agente", {}),
                             })
-                            st.success("✅ Imagen clasificada e integrada al flujo del chat. Ve a la pestaña 'Chatbot y Agente Híbrido' para escribir el nombre del alumno.")
+                            st.success("✅ Imagen clasificada e integrada al flujo del chat. Ve a la pestaña 'Chatbot y Agente Híbrido' para indicar el alumno.")
                         else:
                             err_msg = r.json().get("error", r.text) if r.headers.get("Content-Type", "").startswith("application/json") else r.text
                             st.error(f"Error HTTP {r.status_code}: {err_msg}")
@@ -355,7 +475,7 @@ with tab_vision:
             st.markdown("**Coordinación con el Agente Híbrido:**")
             st.json(res_v.get("traza_agente", {}))
         else:
-            st.info("Sube una imagen de prueba (por ejemplo desde tu carpeta `dataset_imagenes_final`) para ver el resultado de ResNet50 y su coordinación con el Agente.")
+            st.info("Sube una imagen de prueba para ver el resultado de ResNet50 y su coordinación con el Agente.")
 
 
 # ------------------------------------------------------------------------------
@@ -364,12 +484,12 @@ with tab_vision:
 with tab_agente:
     st.subheader("Razonamiento Deliberativo: Detección Temprana de Riesgo Escolar")
     st.write(
-        "El agente consulta las incidencias históricas del docente en `maestros_db` y clasifica a cada estudiante "
+        "El agente consulta tus incidencias históricas en `maestros_db` y clasifica a cada estudiante "
         "según su reincidencia: **ALTO** (≥ 3 reportes), **MODERADO** (2 reportes) o **BAJO** (1 reporte)."
     )
 
-    if st.button("🔄 Actualizar diagnóstico desde la base de datos", type="primary"):
-        with st.spinner("Consultando incidencias reales en maestros_db..."):
+    if st.button("🔄 Actualizar diagnóstico desde mi base de datos", type="primary"):
+        with st.spinner("Consultando tus incidencias reales en maestros_db..."):
             try:
                 r = requests.get(
                     f"{st.session_state.api_url}/agente/diagnostico/{st.session_state.id_profesor}",
@@ -394,7 +514,7 @@ with tab_agente:
             st.markdown("#### Ranking de Seguimiento Sugerido por el Agente")
             st.dataframe(pd.DataFrame(resumen), use_container_width=True, hide_index=True)
         else:
-            st.success("No se registran incidencias activas para este ID de profesor.")
+            st.success("No se registran incidencias activas para tu cuenta.")
     else:
         st.info("Presiona el botón superior para ejecutar el análisis deliberativo sobre tus incidencias actuales.")
 
@@ -430,7 +550,6 @@ with tab_monitoreo:
             st.markdown("#### Bitácora de eventos recientes (API Flask)")
             st.dataframe(pd.DataFrame(eventos), use_container_width=True, hide_index=True)
 
-    # Métricas de entrenamiento (desde API o archivo local)
     eval_mod = (datos_metrics or {}).get("evaluacion_modelos", {})
     if not eval_mod and os.path.exists("modelos/metricas_resumen.json"):
         with open("modelos/metricas_resumen.json", "r", encoding="utf-8") as f:
